@@ -8,13 +8,15 @@
 //   "since": "2026-11-27T00:00:00Z",          // ignore posts older than this
 //   "target": "me",                           // where alerts are sent
 //   "reminder": true,                         // send as a reminder so the phone notifies
+//   "log": "~/.hermes/telegram-alerts.jsonl",  // optional: every post in these chats, raw
 //   "rules": [
 //     { "name": "Liquide One", "chat": "-1002247340492",
 //       "include": ["new equity idea", "exit alert"], "exclude": ["live session"] }
 //   ]
 // }
 
-import { readFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
+import { expandHome } from './watch/config.js';
 import { ChatWatch } from '../watch/types.js';
 import { WatchMessage } from './watch/engine.js';
 
@@ -35,6 +37,17 @@ export interface AlertConfig {
   /** Saved Messages never notifies for your own messages; a reminder does. */
   reminder: boolean;
   rules: AlertRule[];
+  /** Optional JSONL file receiving every post from the alert chats (alerted or not). */
+  log?: string;
+}
+
+export interface AlertLogEntry {
+  id: number;
+  chat: string;
+  rule: string;
+  ts: string;
+  alerted: boolean;
+  text: string;
 }
 
 /** Posts older than this when delivered (e.g. after the Mac slept) are marked delayed. */
@@ -68,7 +81,10 @@ export function parseAlertConfig(value: unknown): AlertConfig {
     for (const pattern of [...(rule.include ?? []), ...(rule.exclude ?? [])]) new RegExp(pattern, 'i');
     return { name: rule.name, chat: String(rule.chat), include: rule.include ?? [], exclude: rule.exclude ?? [] };
   });
-  return { since: input.since, target: input.target || 'me', reminder: input.reminder ?? true, rules };
+  return {
+    since: input.since, target: input.target || 'me', reminder: input.reminder ?? true, rules,
+    ...(input.log ? { log: expandHome(String(input.log)) } : {}),
+  };
 }
 
 export function alertMatches(rule: AlertRule, text: string | undefined): boolean {
@@ -111,4 +127,13 @@ export function alertWatch(rule: AlertRule, chatId: string, account: string, sin
     createdAt: since,
     updatedAt: since,
   };
+}
+
+/** Append one post to the alert log (JSONL, mode 0600). Readers dedupe by chat+id. */
+export async function appendAlertLog(path: string, rule: AlertRule, message: WatchMessage, alerted: boolean): Promise<void> {
+  const entry: AlertLogEntry = {
+    id: message.messageId, chat: message.chatId, rule: rule.name,
+    ts: new Date(message.date * 1000).toISOString(), alerted, text: message.text ?? '',
+  };
+  await appendFile(path, `${JSON.stringify(entry)}\n`, { encoding: 'utf8', mode: 0o600 });
 }

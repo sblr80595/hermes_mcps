@@ -1,5 +1,8 @@
+import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { alertMatches, alertWatch, formatAlert, parseAlertConfig } from '../telegram/alerts.js';
+import { alertMatches, alertWatch, appendAlertLog, formatAlert, parseAlertConfig } from '../telegram/alerts.js';
 import { matchesTelegramWatch, WatchMessage } from '../telegram/watch/engine.js';
 
 const liquide = {
@@ -55,5 +58,21 @@ describe('alertWatch', () => {
     const watch = alertWatch(liquide, '-1002247340492', '554', since);
     expect(matchesTelegramWatch(watch, '554', post('x'))).toBe(true);
     expect(matchesTelegramWatch(watch, '554', post('x', { date: 1_795_698_000 }))).toBe(false);
+  });
+});
+
+describe('alert log', () => {
+  it('expands ~ in "log" and appends one private JSON line per post', async () => {
+    const config = parseAlertConfig({ since: '2026-11-27T00:00:00Z', rules: [liquide], log: '~/x.jsonl' });
+    expect(config.log).not.toContain('~');
+    const path = join(await mkdtemp(join(tmpdir(), 'tg-alert-log-')), 'log.jsonl');
+    await appendAlertLog(path, liquide, post('EXIT TI 🚨'), true);
+    await appendAlertLog(path, liquide, post('live session', { messageId: 1779 }), false);
+    const lines = (await readFile(path, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+    expect(lines).toEqual([
+      { id: 1778, chat: '-1002247340492', rule: 'Liquide One', ts: new Date(1_795_700_000_000).toISOString(), alerted: true, text: 'EXIT TI 🚨' },
+      expect.objectContaining({ id: 1779, alerted: false }),
+    ]);
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
   });
 });

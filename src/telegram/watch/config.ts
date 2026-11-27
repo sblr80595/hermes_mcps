@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 
-function expandHome(path: string): string {
+export function expandHome(path: string): string {
   return resolve(path.replace(/^~(?=\/|$)/, process.env.HOME || ''));
 }
 

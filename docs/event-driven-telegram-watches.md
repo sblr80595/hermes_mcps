@@ -112,6 +112,8 @@ The same worker can also send you selected posts from channels or chats as alert
 - `include` / `exclude` are case-insensitive regexes matched against the post text. A post alerts if it matches any `include` pattern and no `exclude` pattern; `exclude` always wins. An empty `include` alerts on every post.
 - `reminder: true` sends each alert as a scheduled message that goes out 10 seconds later. Telegram never notifies you about messages you send to your own Saved Messages, but it does notify you for scheduled ones, so this is what makes your phone buzz.
 - Alerts use the same cursor and catch-up logic as watches. Posts made while the Mac was asleep or offline are delivered when it's back, marked `⏱ delayed`. Posts older than `since` are never sent.
+- Optional `"log": "~/.hermes/telegram-alerts.jsonl"` makes the worker append every post from the alert chats to a private JSONL file, whether or not it alerted, one line `{id, chat, rule, ts, alerted, text}` per post. Readers should dedupe by `chat` and `id`. The Liquide paper-trading tool reads this file ([liquide-paper-trading.md](./liquide-paper-trading.md)).
+- `node dist/telegram/notify.js [chat]` (or `npm run telegram:notify`) sends stdin to Saved Messages as a reminder, for scripts.
 - The worker loads rules at startup, so restart the service after editing the file.
 
 ## Worker service

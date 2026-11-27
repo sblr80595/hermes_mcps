@@ -23,7 +23,8 @@
     "telegram:login:qr": "npm run build && node --env-file-if-exists=.env dist/telegram/login.js --qr",
     "dev": "tsc --watch",
     "test": "node --experimental-vm-modules node_modules/.bin/vitest run",
-    "test:watch": "node --experimental-vm-modules node_modules/.bin/vitest"
+    "test:watch": "node --experimental-vm-modules node_modules/.bin/vitest",
+    "telegram:notify": "node --env-file-if-exists=.env dist/telegram/notify.js"
   },
   "keywords": [
     "mcp",

@@ -17,7 +17,7 @@ import { telegramWatchCursorPath, telegramWatchStorePath } from './watch/config.
 import { TelegramCursorStore } from './watch/cursors.js';
 import { CachedWatchList, TelegramWatchEngine, WatchMessage } from './watch/engine.js';
 import { toWatchMessage, wakeTelegramWatch } from './watch/wake.js';
-import { alertMatches, alertWatch, formatAlert, loadAlertConfig, REMINDER_DELAY_SECONDS } from './alerts.js';
+import { alertMatches, alertWatch, appendAlertLog, formatAlert, loadAlertConfig, REMINDER_DELAY_SECONDS } from './alerts.js';
 import { telegramAlertsConfigPath } from './watch/config.js';
 
 function log(entry: Record<string, unknown>): void {
@@ -72,7 +72,11 @@ async function main(): Promise<void> {
       fetchAfter,
       wake: async (_watch, message) => {
         const rule = byChat.get(message.chatId);
-        if (!rule || !alertMatches(rule, message.text)) return { ok: true, status: 204 }; // filtered out
+        if (!rule) return { ok: true, status: 204 };
+        const matched = alertMatches(rule, message.text);
+        // Log before sending: a failed log write blocks the cursor and is retried.
+        if (alerts.log) await appendAlertLog(alerts.log, rule, message, matched);
+        if (!matched) return { ok: true, status: 204 }; // filtered out
         await service.sendPlain(alerts.target, formatAlert(rule, message), {
           reminderInSeconds: alerts.reminder ? REMINDER_DELAY_SECONDS : undefined,
         });
@@ -80,7 +84,7 @@ async function main(): Promise<void> {
       },
       log,
     }));
-    log({ type: 'alerts_enabled', config: alertsPath, target: alerts.target, rules: rules.map(({ rule, chatId }) => ({ name: rule.name, chatId })) });
+    log({ type: 'alerts_enabled', config: alertsPath, target: alerts.target, log: alerts.log, rules: rules.map(({ rule, chatId }) => ({ name: rule.name, chatId })) });
   }
 
   client.addEventHandler((event: NewMessageEvent) => {
