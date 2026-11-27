@@ -2,7 +2,7 @@
 // All tools talk to this service, never to TelegramClient directly, so the
 // whole surface is mockable in tests and errors are normalized in one place.
 
-import { Api, TelegramClient } from 'telegram';
+import { Api, TelegramClient, utils } from 'telegram';
 import { StringSession } from 'telegram/sessions/index.js';
 import { Logger, LogLevel } from 'telegram/extensions/Logger.js';
 import type { Dialog } from 'telegram/tl/custom/dialog.js';
@@ -20,6 +20,8 @@ export interface TelegramConfig {
   apiHash: string;
   /** gramjs StringSession produced by `npm run telegram:login`. */
   session: string;
+  /** Reconnect attempts per connect; the long-running watch worker raises this. */
+  connectionRetries?: number;
 }
 
 export interface SendOptions {
@@ -80,7 +82,7 @@ export class TelegramService {
           );
         }
         client = new TelegramClient(session, this.config.apiId, this.config.apiHash, {
-          connectionRetries: 3,
+          connectionRetries: this.config.connectionRetries ?? 3,
           // FLOOD_WAIT below this many seconds is slept through transparently.
           floodSleepThreshold: 60,
           // gramjs logs via console.log — fatal for a stdio MCP server.
@@ -138,6 +140,32 @@ export class TelegramService {
         );
       }
     }
+  }
+
+  /**
+   * Canonical "marked" peer id for a chat reference: users are positive,
+   * basic groups negative, channels/supergroups -100…. This is the same form
+   * tg_list_chats returns and gramjs exposes as message.chatId on updates.
+   */
+  async peerId(chat: string): Promise<string> {
+    const entity = await this.entity(chat);
+    return utils.getPeerId(entity);
+  }
+
+  /**
+   * Messages strictly newer than minId, oldest first. With minId=0 returns the
+   * latest `limit` messages (still oldest first) — used to seed a watch cursor.
+   */
+  async messagesAfter(chat: string, minId: number, limit = 100): Promise<Api.Message[]> {
+    const client = await this.ensure();
+    const entity = await this.entity(chat);
+    return wrap(async () => {
+      const messages = await client.getMessages(
+        entity,
+        minId > 0 ? { minId, limit, reverse: true } : { limit },
+      );
+      return [...messages].sort((a, b) => a.id - b.id);
+    });
   }
 
   async me(): Promise<Api.User> {
@@ -223,6 +251,25 @@ export class TelegramService {
       client.sendMessage(entity, {
         message: text,
         ...(options?.replyToId ? { replyTo: options.replyToId } : {}),
+      }),
+    );
+  }
+
+  /**
+   * Send text verbatim (no markdown parsing). With reminderInSeconds the
+   * message is scheduled: in Saved Messages Telegram then fires a reminder
+   * notification, which plain self-messages never do.
+   */
+  async sendPlain(chat: string, text: string, options: { reminderInSeconds?: number } = {}): Promise<void> {
+    const client = await this.ensure();
+    const entity = await this.entity(chat);
+    await wrap(() =>
+      client.sendMessage(entity, {
+        message: text,
+        parseMode: false,
+        ...(options.reminderInSeconds
+          ? { schedule: Math.floor(Date.now() / 1000) + options.reminderInSeconds }
+          : {}),
       }),
     );
   }

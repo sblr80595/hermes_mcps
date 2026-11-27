@@ -14,6 +14,7 @@ import { registerTelegramChatTools } from './tools/chats.js';
 import { registerTelegramMessageTools } from './tools/messages.js';
 import { registerTelegramMediaTools } from './tools/media.js';
 import { registerTelegramCompoundTools } from './tools/compound.js';
+import { registerTelegramWatchTools } from './tools/watches.js';
 
 const apiId = Number(process.env.TELEGRAM_API_ID);
 const apiHash = process.env.TELEGRAM_API_HASH;
@@ -41,6 +42,7 @@ registerTelegramChatTools(server, service);
 registerTelegramMessageTools(server, service);
 registerTelegramMediaTools(server, service);
 registerTelegramCompoundTools(server, service);
+registerTelegramWatchTools(server, service);
 
 async function main(): Promise<void> {
   const transport = new StdioServerTransport();

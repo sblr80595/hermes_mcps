@@ -20,7 +20,7 @@
 Two sibling MCP servers that give an AI agent control of the owner's personal messaging accounts, built on one shared TypeScript core:
 
 - **WhatsApp** (`dist/index.js`, 84 `waha_*` tools) — via [WAHA (WhatsApp HTTP API)](https://waha.devlike.pro/) on the GOWS engine
-- **Telegram** (`dist/telegram/index.js`, 15 `tg_*` tools) — directly over MTProto via [gramjs](https://github.com/gram-js/gramjs), no bot API
+- **Telegram** (`dist/telegram/index.js`, 20 `tg_*` tools) — directly over MTProto via [gramjs](https://github.com/gram-js/gramjs), no bot API
 
 Both share the same agent-grade design: inbox triage, LLM-ready conversation rendering, inline voice-note transcription (Soniox), compact token-efficient output, and self-explanatory errors.
 
@@ -35,7 +35,7 @@ Both share the same agent-grade design: inbox triage, LLM-ready conversation ren
 - 🔒 **Secure** - Environment-based API key management, optional local-file sandbox (`WAHA_MCP_FILES_DIR`)
 - ⚡ **Fast & Reliable** - TypeScript-powered, request timeouts, typed errors, vitest suite
 - 🔔 **Event-Driven Chat Watches** - WAHA webhooks wake Hermes only for watched chats; no minute-level polling. See [`docs/event-driven-chat-watches.md`](./docs/event-driven-chat-watches.md)
-- ✈️ **Telegram too** - a second MCP server (`dist/telegram/index.js`) controls your personal **Telegram** account over MTProto: 15 `tg_*` tools sharing the same core (inbox digest, conversation rendering, voice transcription, send/react/edit, media, search). See [Telegram server](#telegram-server)
+- ✈️ **Telegram too** - a second MCP server (`dist/telegram/index.js`) controls your personal **Telegram** account over MTProto: 20 `tg_*` tools sharing the same core (inbox digest, conversation rendering, voice transcription, send/react/edit, media, search, event-driven chat watches). See [Telegram server](#telegram-server)
 
 ---
 
@@ -172,6 +172,7 @@ Instead of the agent stopping when it needs user input, it can ask questions via
 - [`HERMES_SETUP.md`](./HERMES_SETUP.md) - hermes-agent: config.yaml, tool selection, autonomy patterns
 - [`skills/whatsapp-assistant/`](./skills/whatsapp-assistant/SKILL.md) - WhatsApp behavioral playbook skill (agentskills.io format)
 - [`skills/event-driven-whatsapp-watches/`](./skills/event-driven-whatsapp-watches/SKILL.md) - bounded WAHA webhook watches that resume the exact opening Hermes session
+- [`skills/event-driven-telegram-watches/`](./skills/event-driven-telegram-watches/SKILL.md) - real-time Telegram chat watches that resume the exact opening Hermes session
 - [`skills/telegram-assistant/`](./skills/telegram-assistant/SKILL.md) - Telegram behavioral playbook skill
 
 ### Other MCP Clients
@@ -508,7 +509,7 @@ npm run telegram:login
 }
 ```
 
-### Tools (15, prefixed `tg_`)
+### Tools (20, prefixed `tg_`)
 
 | Tool | Purpose |
 |------|---------|
@@ -520,9 +521,16 @@ npm run telegram:login
 | `tg_search_messages` | Per-chat or account-wide text search |
 | `tg_get_media` / `tg_transcribe_message` | Download media, transcribe voice |
 | `tg_mark_read` / `tg_me` | Housekeeping |
+| `tg_watch_chat` / `tg_send_text_and_watch` | Open a real-time watch: each new incoming message in the chat wakes Hermes |
+| `tg_list_chat_watches` / `tg_update_chat_watch` / `tg_close_chat_watch` | Manage watches (secrets never returned) |
 
 `chat` accepts what `tg_list_chats` returns: a numeric id (channels use the
 `-100…` form), `@username`, a `+phone` of a contact, or `me` (Saved Messages).
+
+Watches are delivered by a companion worker (`dist/telegram/watch-worker.js`,
+`npm run start:telegram-worker`) that holds a live MTProto connection and wakes
+Hermes over a signed webhook within about a second of each matching message. Setup:
+[`docs/event-driven-telegram-watches.md`](./docs/event-driven-telegram-watches.md).
 
 ---
 

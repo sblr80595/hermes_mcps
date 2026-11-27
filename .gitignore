@@ -37,3 +37,7 @@ waha-plus.tar.gz
 
 # skill-creator eval workspace (dev scaffolding)
 skills/*-workspace/
+
+# Local trading data (channel exports, backtests, paper ledger) and Python caches
+data/
+__pycache__/

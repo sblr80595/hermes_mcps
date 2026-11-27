@@ -8,7 +8,8 @@
     "waha-watch-listener": "dist/watch-listener.js",
     "gmail-watch-mcp": "dist/gmail/index.js",
     "gmail-watch-worker": "dist/gmail/worker.js",
-    "telegram-mcp": "dist/telegram/index.js"
+    "telegram-mcp": "dist/telegram/index.js",
+    "telegram-watch-worker": "dist/telegram/watch-worker.js"
   },
   "scripts": {
     "build": "tsc",
@@ -17,6 +18,7 @@
     "start:gmail": "node dist/gmail/index.js",
     "start:gmail-worker": "node dist/gmail/worker.js",
     "start:telegram": "node dist/telegram/index.js",
+    "start:telegram-worker": "node --env-file-if-exists=.env dist/telegram/watch-worker.js",
     "telegram:login": "npm run build && node --env-file-if-exists=.env dist/telegram/login.js",
     "telegram:login:qr": "npm run build && node --env-file-if-exists=.env dist/telegram/login.js --qr",
     "dev": "tsc --watch",

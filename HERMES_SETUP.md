@@ -111,7 +111,7 @@ inbox returns chats with previews.
 This repo also ships a **Telegram MTProto MCP server** (`dist/telegram/index.js`)
 that gives Hermes the same powers over your personal **Telegram** account:
 inbox digest, conversation reading with inline voice transcription, send/reply/
-react/edit, media download, search. 15 tools, all prefixed `tg_`.
+react/edit, media download, search, real-time chat watches. 20 tools, all prefixed `tg_`.
 
 One-time setup:
 
@@ -150,6 +150,13 @@ Core loop tools: `tg_inbox` → `tg_get_chat_context` → `tg_send_text`
 If login codes never arrive (a known Telegram quirk when the account is
 logged in elsewhere), use the QR flow instead: `npm run telegram:login:qr` —
 scan from the app via Settings → Devices → Link Desktop Device.
+
+**Real-time watches:** to have Hermes woken the moment someone replies in a
+Telegram chat, add `TELEGRAM_WATCH_STORE`, `TELEGRAM_WATCH_DEFAULT_WAKE_URL`
+and `TELEGRAM_WATCH_DEFAULT_WAKE_SECRET` to the server's `env` block, run the
+`dist/telegram/watch-worker.js` service, and add the `telegram-chat-watch`
+webhook route. Full setup:
+[`docs/event-driven-telegram-watches.md`](./docs/event-driven-telegram-watches.md).
 
 The behavioral playbook for Telegram ships as a skill too:
 [`skills/telegram-assistant/`](./skills/telegram-assistant/SKILL.md)
