@@ -4,14 +4,20 @@ This tests Liquide One recommendations going forward, before any real money goes
 
 ## Why
 
-The backtest (`tools/liquide_follow_backtest.py`, Nov 2025 – Feb 2026, 98 trades) came out at about **−0.12R per trade**:
+Two backtests came out differently, and the later one is the better guide.
 
-| Type | Avg R per trade |
-| --- | --- |
-| Flash | about +0.02R |
-| Short term | about −0.55R |
+- **Dec 2025 – Feb 2026** (`tools/liquide_follow_backtest.py`, rebuilt from channel posts, 98 trades): about −0.12R per trade overall. Flash was about +0.02R and Short term about −0.55R.
+- **Feb – Nov 2026** (`tools/liquide_past_trades_backtest.py`, 252 trades exported from the app): about +0.13R per trade with a stop on every trade.
 
-Recent recommendations are app-only, so the backtest can't cover them. The paper ledger applies the same rules to new ideas as they're posted. Judge it after about 30 closed trades.
+| Type | Trades | Avg R per trade | P&L at ₹1,000 risk |
+| --- | --- | --- | --- |
+| Flash | 119 | +0.12R | +₹14,500 |
+| Short term | 93 | +0.10R | +₹9,600 |
+| Medium term | 40 | +0.22R | +₹8,900 |
+
+Flash is the most reliable number, because the app gives a stop for 111 of the 119 Flash trades. Short and Medium trades have no stop in the app, so those results assume the historical stop (5.8% and 12.8%) is enforced. Without it, 26 open trades sit at −6% to −38%.
+
+The edge is thin, about +0.1R before slippage. The daily report shows **Flash on its own line**, ahead of Short + Medium, with the backtest figure next to each. Judge Flash after about 30 closed trades.
 
 ## How it works
 

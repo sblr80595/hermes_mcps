@@ -56,7 +56,9 @@ IST = "Asia/Kolkata"
 KINDS = ("flash", "short", "medium")
 FIELDS = ["id", "at", "stock", "symbol", "kind", "entry_low", "entry_high", "target", "stop", "source", "post_id"]
 IDEA = re.compile(r"New Equity Idea|NEW TRADE ALERT|opened a new trade", re.I)
-BACKTEST_AVG_R = -0.12  # Nov 2025 - Feb 2026, 98 trades (liquide_follow_backtest.py)
+# Backtest references printed next to the live score (docs/liquide-paper-trading.md).
+FLASH_REFERENCE = "backtest: Flash +0.12R/trade, 51% win, 119 trades Feb-Nov 2026"
+POSITIONAL_REFERENCE = "backtest: Short +0.10R, Medium +0.22R, only with a 5.8% / 12.8% stop"
 
 
 def now_ist() -> pd.Timestamp:
@@ -268,7 +270,7 @@ def render(trades: list[Trade], missing: list[dict], added: int) -> str:
     waiting = [t for t in trades if t.status == "awaiting_entry"]
     if opened:
         lines.append("\nOPEN")
-        for t in opened:
+        for t in sorted(opened, key=lambda t: t.kind != "flash"):
             r = f"{t.r_multiple:+.2f}R" if not math.isnan(t.r_multiple) else ""
             lines.append(f" #{t.post_id} {t.symbol} {t.kind}: fill {t.fill:g}, last {t.last:g} ({t.ret_pct:+.1f}% {r}) "
                          f"T {t.target:g} / SL {t.stop if t.stop is not None else '-'}" + (f" · {len(t.events)} instr." if t.events else ""))
@@ -287,21 +289,31 @@ def render(trades: list[Trade], missing: list[dict], added: int) -> str:
 
     done = [t for t in closed if not math.isnan(t.r_multiple)]
     lines.append("\nSCORE (closed trades)")
+
+    def score_line(label: str, part: list[Trade], reference: str, judge_after: int = 30) -> None:
+        if not part:
+            lines.append(f" {label}: none yet   [{reference}]")
+            return
+        wins = sum(1 for t in part if t.pnl > 0)
+        avg_r = sum(t.r_multiple for t in part) / len(part)
+        lines.append(f" {label}: {len(part)} · win {wins / len(part):.0%} · avg {avg_r:+.2f}R · "
+                     f"P&L Rs{sum(t.pnl for t in part):+,.0f}   [{reference}]")
+        if len(part) < judge_after:
+            lines.append(f"    {judge_after - len(part)} more closed trades before this means much")
+
+    # Flash first: it is the only type with a backtest edge and an app-given stop.
+    flash = [t for t in done if t.kind == "flash"]
+    positional = [t for t in done if t.kind != "flash"]
+    score_line("⚡ FLASH", flash, FLASH_REFERENCE)
+    score_line("Short + Medium", positional, POSITIONAL_REFERENCE)
     if done:
-        wins = sum(1 for t in done if t.pnl > 0)
-        avg_r = sum(t.r_multiple for t in done) / len(done)
-        lines.append(f" {len(done)} trades · win {wins}/{len(done)} = {wins / len(done):.0%} · avg {avg_r:+.2f}R · "
+        lines.append(f" all types: {len(done)} · avg {sum(t.r_multiple for t in done) / len(done):+.2f}R · "
                      f"P&L Rs{sum(t.pnl for t in done):+,.0f}")
-        for kind in KINDS:
-            part = [t for t in done if t.kind == kind]
-            if part:
-                lines.append(f"   {kind}: {len(part)} · avg {sum(t.r_multiple for t in part) / len(part):+.2f}R")
-        lines.append(f" backtest reference: {BACKTEST_AVG_R:+.2f}R/trade (98 trades). Judge after ≥30 closed trades.")
-    else:
-        lines.append(" none yet")
-    open_pnl = sum(t.pnl for t in opened if not math.isnan(t.pnl))
+    open_flash = [t for t in opened if t.kind == "flash"]
     if opened:
-        lines.append(f" open P&L (marked at close): Rs{open_pnl:+,.0f}")
+        open_pnl = sum(t.pnl for t in opened if not math.isnan(t.pnl))
+        flash_pnl = sum(t.pnl for t in open_flash if not math.isnan(t.pnl))
+        lines.append(f" open P&L (marked at close): Rs{open_pnl:+,.0f} (flash Rs{flash_pnl:+,.0f})")
     if missing:
         lines.append(f"\n⚠️ {len(missing)} app-only idea(s) not recorded. Open Liquide and run `add` for:")
         for m in missing[-10:]:
